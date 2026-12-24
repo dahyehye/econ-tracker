@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>경제학 회독</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif; }
+        .cell-hover:hover { filter: brightness(0.95); transform: translateY(-1px); }
+        .custom-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .unit-name-input {
+            background: transparent;
+            border: 1px dashed transparent;
+            border-radius: 6px;
+            padding: 2px 6px;
+            transition: all 0.2s;
+        }
+        .unit-name-input:hover, .unit-name-input:focus {
+            background: #ffffff;
+            border-color: #6366f1;
+            outline: none;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-indigo-100 selection:text-indigo-800">
+
+    <header class="bg-slate-900 text-white sticky top-0 z-50 shadow-md border-b border-slate-800">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <button onclick="app.goHome()" class="bg-indigo-600 hover:bg-indigo-500 text-white p-2.5 rounded-xl shadow-md font-black text-xl tracking-wider transition" title="영역 선택 첫 화면으로">
+                    OX
+                </button>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-white flex items-center gap-2">
+                        경제학 회독 &amp; 회독별 오답문제모음
+                    </h1>
+                    <p class="text-xs text-slate-400">진도 현황표 상태 (완료 / ing / 빈칸) 수동 적용</p>
+                </div>
+            </div>
+
+            <div class="flex items-center flex-wrap gap-2 text-xs sm:text-sm">
+                <button onclick="app.openAddUnitModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-3.5 py-2 rounded-xl transition-all shadow-sm flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    유닛 추가
+                </button>
+                <button onclick="app.exportJSON()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-2 rounded-xl transition-all shadow-sm flex items-center gap-1">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    백업 (저장)
+                </button>
+                <label class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-2 rounded-xl transition-all shadow-sm cursor-pointer flex items-center gap-1">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    불러오기
+                    <input type="file" id="importFileInput" class="hidden" onchange="app.importJSON(event)" accept=".json">
+                </label>
+                <button onclick="app.confirmReset()" class="bg-rose-900/60 hover:bg-rose-800 text-rose-200 border border-rose-700/50 px-3 py-2 rounded-xl transition-all shadow-sm">
+                    초기화
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-6 space-y-5">
+
+        <!-- 상단 탭 이동 바: 영역 선택 / 오답문제 모음 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-2 flex flex-wrap sm:flex-nowrap gap-2">
+            <button id="tab-home" onclick="app.goHome()" class="flex-1 py-2.5 px-4 rounded-xl font-bold text-center transition-all flex items-center justify-center gap-2 text-xs sm:text-sm">
+                <span>🏠 영역 선택</span>
+            </button>
+            <button id="tab-split" onclick="app.switchSpecialView('split')" class="flex-1 py-2.5 px-4 rounded-xl font-bold text-center transition-all flex items-center justify-center gap-2 text-xs sm:text-sm border border-indigo-200 bg-indigo-50/50 text-indigo-700">
+                <span>📌 오답문제 모음</span>
+            </button>
+        </div>
+
+        <!-- 가이드 안내 바 -->
+        <div class="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-3 sm:p-3.5 shadow-sm flex flex-wrap justify-between items-center gap-3 text-xs sm:text-sm">
+            <div class="flex items-center gap-2.5">
+                <span class="bg-indigo-600 text-white text-xs font-bold px-2.5 py-1 rounded-lg">터치/클릭 안내</span>
+                <span class="text-slate-700">셀 터치 시 <strong class="text-blue-600 font-extrabold">O</strong>➔<strong class="text-rose-600 font-extrabold">X</strong>➔<strong class="text-slate-400 font-bold">-</strong> 토글 / 오답 번호 클릭 시 <strong class="text-indigo-600 font-bold">클립보드 복사</strong></span>
+            </div>
+            <div class="flex items-center gap-3 font-semibold text-xs">
+                <span class="flex items-center gap-1.5"><span class="w-5 h-5 rounded-md border border-blue-300 bg-blue-50 text-blue-600 flex items-center justify-center font-bold">O</span> 정답</span>
+                <span class="flex items-center gap-1.5"><span class="w-5 h-5 rounded-md border border-rose-300 bg-rose-50 text-rose-600 flex items-center justify-center font-bold">X</span> 오답</span>
+                <span class="flex items-center gap-1.5"><span class="w-5 h-5 rounded-md border border-slate-200 bg-white text-slate-400 flex items-center justify-center font-bold">-</span> 미입력</span>
+            </div>
+        </div>
+
+        <!-- 단계별 화면 출력 컨테이너 -->
+        <div id="categoryContainer" class="space-y-4"></div>
+
+    </main>
+
+    <!-- 유닛 추가 모달 -->
+    <div id="addUnitModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-100 animate-in fade-in zoom-in duration-150">
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 class="text-lg font-extrabold text-slate-800 flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 bg-indigo-600 rounded-full"></span>
+                    새 유닛 추가
+                </h3>
+                <button onclick="app.closeAddUnitModal()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+            </div>
+            <div class="space-y-3.5 text-sm">
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">경제학 영역 선택</label>
+                    <select id="modalCategorySelect" class="w-full border border-slate-300 rounded-xl p-2.5 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 outline-none font-medium">
+                        <option value="micro">미시경제학</option>
+                        <option value="macro">거시경제학</option>
+                        <option value="intl">국제경제학</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">유닛 이름</label>
+                    <input type="text" id="modalUnitNameInput" placeholder="예: U1. 경제학의 개요" class="w-full border border-slate-300 rounded-xl p-2.5 outline-none font-medium">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">총 문항 수</label>
+                    <input type="number" id="modalUnitCountInput" min="1" max="1000" value="10" class="w-full border border-slate-300 rounded-xl p-2.5 outline-none font-medium">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button onclick="app.closeAddUnitModal()" class="px-4 py-2.5 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-semibold transition">취소</button>
+                <button onclick="app.saveNewUnit()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-sm font-bold shadow-md transition">추가하기</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DEFAULT_CATEGORIES = {
+            micro: {
+                title: "미시경제학",
+                units: [
+                    { id: "m1", name: "U1. 경제학의 개요", count: 2 },
+                    { id: "m2", name: "U2. 경제학의 본질", count: 5 },
+                    { id: "m3", name: "U3. 수요와 공급", count: 6 },
+                    { id: "m4", name: "U4. 수요와 공급의 탄력성", count: 28 },
+                    { id: "m5", name: "U5. 수요·공급이론의 응용", count: 12 },
+                    { id: "m6", name: "U6. 한계효용이론", count: 8 },
+                    { id: "m7", name: "U7. 무차별곡선이론", count: 10 },
+                    { id: "m8", name: "U8. 현시선호이론", count: 8 },
+                    { id: "m9", name: "U9. 소비자이론의 응용", count: 10 },
+                    { id: "m10", name: "U10. 기대효용이론", count: 8 },
+                    { id: "m11", name: "U11. 생산함수이론", count: 14 },
+                    { id: "m12", name: "U12. 비용함수이론", count: 15 },
+                    { id: "m13", name: "U13. 생산물시장의 이윤극대화", count: 12 },
+                    { id: "m14", name: "U14. 완전경쟁시장", count: 20 },
+                    { id: "m15", name: "U15. 독점시장", count: 15 },
+                    { id: "m16", name: "U16. 독점적 경쟁시장", count: 10 },
+                    { id: "m17", name: "U17. 과점시장", count: 12 },
+                    { id: "m18", name: "U18. 게임이론", count: 10 },
+                    { id: "m19", name: "U19. 생산요소시장의 이윤극대화", count: 10 },
+                    { id: "m20", name: "U20. 생산요소시장이론", count: 10 },
+                    { id: "m21", name: "U21. 소득분배이론", count: 8 },
+                    { id: "m22", name: "U22. 후생경제학", count: 12 },
+                    { id: "m23", name: "U23. 시장실패", count: 15 },
+                    { id: "m24", name: "U24. 공공선택이론", count: 10 },
+                    { id: "m25", name: "U25. 정보경제학", count: 8 }
+                ]
+            },
+            macro: {
+                title: "거시경제학",
+                units: [
+                    { id: "ma1", name: "U1. 국민소득의 측정", count: 10 },
+                    { id: "ma2", name: "U2. 고전학파의 국민소득결정이론", count: 12 },
+                    { id: "ma3", name: "U3. 케인즈의 국민소득결정이론", count: 12 },
+                    { id: "ma4", name: "U4. 케인즈의 승수이론", count: 10 },
+                    { id: "ma5", name: "U5. 소비함수이론", count: 10 },
+                    { id: "ma6", name: "U6. 투자함수이론", count: 10 },
+                    { id: "ma7", name: "U7. 화폐공급이론", count: 10 },
+                    { id: "ma8", name: "U8. 화폐수요이론", count: 10 },
+                    { id: "ma9", name: "U9. 화폐시장의 균형과 금융정책", count: 12 },
+                    { id: "ma10", name: "U10. IS-LM 모형", count: 15 },
+                    { id: "ma11", name: "U11. 재정정책과 금융정책", count: 12 },
+                    { id: "ma12", name: "U12. 총수요-총공급모형", count: 15 },
+                    { id: "ma13", name: "U13. 실업", count: 10 },
+                    { id: "ma14", name: "U14. 인플레이션", count: 10 },
+                    { id: "ma15", name: "U15. 필립스곡선이론", count: 10 },
+                    { id: "ma16", name: "U16. 고전학파와 케인즈", count: 12 },
+                    { id: "ma17", name: "U17. 케인즈학파와 통화주의학파", count: 10 },
+                    { id: "ma18", name: "U18. 새고전학파와 새케인즈학파", count: 10 },
+                    { id: "ma19", name: "U19. 공급중시경제학파", count: 8 },
+                    { id: "ma20", name: "U20. 경기변동론", count: 10 },
+                    { id: "ma21", name: "U21. 경제성장론", count: 12 }
+                ]
+            },
+            intl: {
+                title: "국제경제학",
+                units: [
+                    { id: "i1", name: "U1. 국제무역이론", count: 12 },
+                    { id: "i2", name: "U2. 무역정책이론", count: 12 },
+                    { id: "i3", name: "U3. 외환시장이론", count: 12 },
+                    { id: "i4", name: "U4. 국제수지론", count: 12 }
+                ]
+            }
+        };
+
+        class OXReviewApp {
+            constructor() {
+                this.viewMode = 'home';
+                this.currentCategory = 'micro';
+                this.selectedUnitId = null;
+                this.progressSubTab = 'micro';
+                this.rounds = 3;
+                this.storageKeyCategories = 'ox_review_categories_v4';
+                this.storageKeyRecords = 'ox_review_records_v4';
+                this.storageKeyProgress = 'ox_review_progress_v4';
+                this.storageKeyRounds = 'ox_review_rounds_v6';
+
+                this.initData();
+                this.render();
+            }
+
+            initData() {
+                const savedCats = localStorage.getItem(this.storageKeyCategories);
+                const savedRecs = localStorage.getItem(this.storageKeyRecords);
+                const savedProg = localStorage.getItem(this.storageKeyProgress);
+
+                if (savedCats) {
+                    try {
+                        let parsed = JSON.parse(savedCats);
+                        this.categories = this.migrateCategories(parsed);
+                    } catch(e) {
+                        this.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+                    }
+                } else {
+                    this.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+                }
+
+                if (savedRecs) {
+                    try { this.records = JSON.parse(savedRecs); } catch(e) { this.records = {}; }
+                } else {
+                    this.records = {};
+                }
+
+                if (savedProg) {
+                    try { this.progressState = JSON.parse(savedProg); } catch(e) { this.progressState = {}; }
+                } else {
+                    this.progressState = {};
+                }
+
+                const savedRounds = localStorage.getItem(this.storageKeyRounds);
+                if (savedRounds) {
+                    const parsedRounds = parseInt(savedRounds, 10);
+                    if (!isNaN(parsedRounds) && parsedRounds >= 1 && parsedRounds <= 20) {
+                        this.rounds = parsedRounds;
+                    }
+                }
+            }
+
+            migrateCategories(data) {
+                let newCats = {};
+                ['micro', 'macro', 'intl'].forEach(key => {
+                    if (data[key]) {
+                        newCats[key] = { title: data[key].title, units: [] };
+                        if (data[key].units) {
+                            newCats[key].units = data[key].units;
+                        } else if (data[key].chapters) {
+                            data[key].chapters.forEach(chap => {
+                                if (chap.units) {
+                                    newCats[key].units.push(...chap.units);
+                                }
+                            });
+                        }
+                    } else {
+                        newCats[key] = DEFAULT_CATEGORIES[key];
+                    }
+                });
+                return newCats;
+            }
+
+            saveData() {
+                localStorage.setItem(this.storageKeyCategories, JSON.stringify(this.categories));
+                localStorage.setItem(this.storageKeyRecords, JSON.stringify(this.records));
+                localStorage.setItem(this.storageKeyProgress, JSON.stringify(this.progressState));
+                localStorage.setItem(this.storageKeyRounds, String(this.rounds));
+            }
+
+            addRoundRow() {
+                this.rounds += 1;
+                this.saveData();
+                this.render();
+            }
+
+            removeRoundRow() {
+                if (this.rounds <= 1) {
+                    alert('최소 1회독 행은 유지되어야 합니다.');
+                    return;
+                }
+                const targetRound = this.rounds;
+                this.rounds -= 1;
+                Object.keys(this.records).forEach(unitId => {
+                    if (this.records[unitId] && Object.prototype.hasOwnProperty.call(this.records[unitId], targetRound)) {
+                        delete this.records[unitId][targetRound];
+                    }
+                });
+                Object.keys(this.progressState).forEach(unitId => {
+                    if (this.progressState[unitId] && Object.prototype.hasOwnProperty.call(this.progressState[unitId], targetRound)) {
+                        delete this.progressState[unitId][targetRound];
+                    }
+                });
+                this.saveData();
+                this.render();
+            }
+
+            goHome() {
+                this.viewMode = 'home';
+                this.selectedUnitId = null;
+                this.render();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+
+            selectCategory(catKey) {
+                this.currentCategory = catKey;
+                this.viewMode = 'units';
+                this.selectedUnitId = null;
+                this.render();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+
+            openUnit(unitId) {
+                this.selectedUnitId = unitId;
+                this.viewMode = 'ox';
+                this.render();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+
+            switchSpecialView(viewName) {
+                this.viewMode = viewName;
+                this.render();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+
+            switchProgressSubTab(subKey) {
+                this.progressSubTab = subKey;
+                this.render();
+            }
+
+            getUnitStats(unit) {
+                let totalAttempted = 0;
+                let totalCorrect = 0;
+                let totalWrong = 0;
+                const totalCells = unit.count * this.rounds;
+
+                for (let r = 1; r <= this.rounds; r++) {
+                    for (let q = 1; q <= unit.count; q++) {
+                        const val = this.records[unit.id]?.[r]?.[q] || '-';
+                        if (val === 'O') {
+                            totalAttempted++;
+                            totalCorrect++;
+                        } else if (val === 'X') {
+                            totalAttempted++;
+                            totalWrong++;
+                        }
+                    }
+                }
+
+                const fillPercent = totalCells > 0 ? Math.round((totalAttempted / totalCells) * 100) : 0;
+                const accuracyPercent = totalAttempted > 0 ? Math.round((totalCorrect / totalAttempted) * 100) : 0;
+
+                return { totalAttempted, totalCells, totalWrong, fillPercent, accuracyPercent };
+            }
+
+            getCategoryStats(catKey) {
+                const units = this.categories[catKey]?.units || [];
+                let unitCount = units.length;
+                let questionCount = 0;
+                let wrongCount = 0;
+                let attemptedCells = 0;
+                let totalCells = 0;
+
+                units.forEach(u => {
+                    questionCount += u.count;
+                    const st = this.getUnitStats(u);
+                    wrongCount += st.totalWrong;
+                    attemptedCells += st.totalAttempted;
+                    totalCells += st.totalCells;
+                });
+
+                const progressPercent = totalCells > 0 ? Math.round((attemptedCells / totalCells) * 100) : 0;
+                return { unitCount, questionCount, wrongCount, progressPercent };
+            }
+
+            toggleProgressStatus(unitId, round) {
+                if (!this.progressState[unitId]) {
+                    this.progressState[unitId] = {};
+                }
+                const current = this.progressState[unitId][round] || '';
+                let next = '';
+                if (current === '') next = '완료';
+                else if (current === '완료') next = 'ing';
+                else if (current === 'ing') next = '';
+
+                this.progressState[unitId][round] = next;
+                this.saveData();
+                this.render();
+            }
+
+            formatWrongCopyText(unitName, wrongList) {
+                const match = unitName.match(/^U(\d+)/i);
+                const unitNum = match ? match[1] : unitName;
+                return `${unitNum}:${wrongList.join(',')}`;
+            }
+
+            copyToClipboard(text) {
+                if (!text || text.trim() === '') {
+                    alert('복사할 오답 번호가 없습니다.');
+                    return;
+                }
+
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text).then(() => {
+                        alert(`클립보드에 복사되었습니다:
+${text}`);
+                    }).catch(() => {
+                        this.fallbackCopyTextToClipboard(text);
+                    });
+                } else {
+                    this.fallbackCopyTextToClipboard(text);
+                }
+            }
+
+            fallbackCopyTextToClipboard(text) {
+                const textArea = document.createElement("textarea");
+                textArea.value = text;
+                textArea.style.position = "fixed";
+                textArea.style.top = "0";
+                textArea.style.left = "0";
+                textArea.style.opacity = "0";
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+
+                try {
+                    const successful = document.execCommand('copy');
+                    if (successful) {
+                        alert(`클립보드에 복사되었습니다:
+${text}`);
+                    } else {
+                        alert('복사 실패');
+                    }
+                } catch (err) {
+                    alert('복사 실패');
+                }
+                document.body.removeChild(textArea);
+            }
+
+            render() {
+                this.updateTabButtons();
+
+                const container = document.getElementById('categoryContainer');
+                container.innerHTML = '';
+
+                if (this.viewMode === 'home') {
+                    this.renderHomeCategorySelect(container);
+                    return;
+                }
+                if (this.viewMode === 'units') {
+                    this.renderUnitSelectorView(container);
+                    return;
+                }
+                if (this.viewMode === 'ox') {
+                    this.renderSingleUnitOXView(container);
+                    return;
+                }
+
+                if (this.viewMode === 'split') {
+                    this.renderSplitView(container);
+                    return;
+                }
+            }
+
+            renderHomeCategorySelect(container) {
+                const cards = [
+                    { key: 'micro', title: '미시경제학', desc: '수요·공급, 소비자/생산자이론, 시장구조, 후생 및 시장실패' },
+                    { key: 'macro', title: '거시경제학', desc: '국민소득, IS-LM, 총수요·총공급, 화폐·재정정책, 성장·변동' },
+                    { key: 'intl', title: '국제경제학', desc: '국제무역이론, 무역정책이론, 외환시장이론, 국제수지론' }
+                ];
+
+                let html = `
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6 space-y-5">
+                        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-100 pb-4">
+                            <div>
+                                <h2 class="text-lg sm:text-xl font-extrabold text-slate-900">경제학 영역 선택</h2>
+                                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">원하는 영역을 누르면 단원 목록이 열립니다.</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                `;
+
+                cards.forEach(c => {
+                    const st = this.getCategoryStats(c.key);
+                    html += `
+                        <button onclick="app.selectCategory('${c.key}')" class="text-left bg-slate-50/70 hover:bg-indigo-50/60 border border-slate-200 hover:border-indigo-300 rounded-2xl p-5 transition-all shadow-2xs hover:shadow-md flex flex-col justify-between gap-4 group">
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-700">${st.unitCount}개 단원</span>
+                                    <span class="text-xs font-bold text-slate-400 group-hover:text-indigo-600 transition">단원 보기 →</span>
+                                </div>
+                                <h3 class="text-xl font-extrabold text-slate-900 group-hover:text-indigo-700 transition">${c.title}</h3>
+                                <p class="text-xs text-slate-500 leading-relaxed">${c.desc}</p>
+                            </div>
+
+                            <div class="space-y-2 pt-2 border-t border-slate-200/70">
+                                <div class="flex justify-between text-xs font-semibold">
+                                    <span class="text-slate-500">총 ${st.questionCount}문항 · 누적 X ${st.wrongCount}개</span>
+                                    <span class="text-indigo-600 font-bold">기록률 ${st.progressPercent}%</span>
+                                </div>
+                                <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                                    <div class="bg-indigo-600 h-full transition-all" style="width: ${st.progressPercent}%"></div>
+                                </div>
+                            </div>
+                        </button>
+                    `;
+                });
+
+                html += `
+                        </div>
+                    </div>
+                `;
+
+                container.innerHTML = html;
+            }
+
+            renderUnitSelectorView(container) {
+                const catData = this.categories[this.currentCategory];
+                const units = catData?.units || [];
+
+                let html = `
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-4 sm:p-5 space-y-3.5">
+                        <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-100 pb-3">
+                            <div class="flex items-center gap-2.5">
+                                <button onclick="app.goHome()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                                    ← 영역 선택
+                                </button>
+                                <div>
+                                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900">${catData.title} 단원 선택</h2>
+                                    <p class="text-[11px] sm:text-xs text-slate-500">단원을 선택하면 해당 단원 OX 회독표로 바로 이동합니다.</p>
+                                </div>
+                            </div>
+                            <button onclick="app.openAddUnitModal()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition">
+                                + 이 영역에 유닛 추가
+                            </button>
+                        </div>
+                `;
+
+                if (units.length === 0) {
+                    html += `
+                        <div class="py-10 text-center text-slate-400">
+                            <p class="font-bold text-sm text-slate-600 mb-2">등록된 유닛이 없습니다.</p>
+                            <button onclick="app.openAddUnitModal()" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold shadow-md">유닛 추가하기</button>
+                        </div>
+                    `;
+                } else {
+                    html += `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">`;
+                    units.forEach((unit) => {
+                        html += `
+                            <button onclick="app.openUnit('${unit.id}')" class="text-left bg-slate-50/60 hover:bg-indigo-50/60 border border-slate-200/90 hover:border-indigo-300 rounded-xl px-4 py-2.5 transition-all flex items-center justify-between gap-2 group">
+                                <span class="font-bold text-xs sm:text-sm text-slate-800 group-hover:text-indigo-700 transition truncate">${unit.name}</span>
+                                <span class="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-600 border border-indigo-100">${unit.count}문항</span>
+                            </button>
+                        `;
+                    });
+                    html += `</div>`;
+                }
+
+                html += `</div>`;
+                container.innerHTML = html;
+            }
+
+            renderSingleUnitOXView(container) {
+                const catData = this.categories[this.currentCategory];
+                const units = catData?.units || [];
+                const index = units.findIndex(u => u.id === this.selectedUnitId);
+                const unit = index !== -1 ? units[index] : null;
+
+                if (!unit) {
+                    this.viewMode = 'units';
+                    this.renderUnitSelectorView(container);
+                    return;
+                }
+
+                const prevUnit = index > 0 ? units[index - 1] : null;
+                const nextUnit = index < units.length - 1 ? units[index + 1] : null;
+
+                let html = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl shadow-sm border border-slate-200/90">
+                        <div class="flex items-center gap-2">
+                            <button onclick="app.goHome()" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                                홈
+                            </button>
+                            <button onclick="app.selectCategory('${this.currentCategory}')" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs sm:text-sm font-bold transition">
+                                ← ${catData.title} 단원 목록
+                            </button>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1.5 rounded-xl">현재 ${this.rounds}회독</span>
+                            <button onclick="app.addRoundRow()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition">
+                                + 회독행 추가
+                            </button>
+                            <button onclick="app.removeRoundRow()" ${this.rounds <= 1 ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition ${this.rounds <= 1 ? 'opacity-40 cursor-not-allowed' : ''}">
+                                - 회독행 삭제
+                            </button>
+                            <button onclick="${prevUnit ? `app.openUnit('${prevUnit.id}')` : ''}" ${!prevUnit ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold ${prevUnit ? 'hover:bg-slate-100 text-slate-700' : 'opacity-30 cursor-not-allowed text-slate-400'}">
+                                ‹ 이전 단원
+                            </button>
+                            <button onclick="${nextUnit ? `app.openUnit('${nextUnit.id}')` : ''}" ${!nextUnit ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold ${nextUnit ? 'hover:bg-slate-100 text-slate-700' : 'opacity-30 cursor-not-allowed text-slate-400'}">
+                                다음 단원 ›
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="unit-card-${unit.id}" class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden transition-all hover:shadow-md"></div>
+
+                    <div id="unit-wrong-table-${unit.id}" class="bg-white rounded-2xl shadow-sm border border-slate-200/90 overflow-hidden"></div>
+                `;
+
+                container.innerHTML = html;
+                const unitCard = document.getElementById(`unit-card-${unit.id}`);
+                this.renderUnitCardContent(unit, unitCard, index, units.length);
+                this.renderUnitWrongTable(unit);
+            }
+
+            renderUnitCardContent(unit, cardElement, index, totalUnits) {
+                let html = `
+                    <div class="bg-slate-50/80 px-4 py-3.5 border-b border-slate-200/80 flex flex-wrap justify-between items-center gap-2">
+                        <div class="flex items-center gap-2">
+                            <input type="text" value="${unit.name}" onchange="app.updateUnitName('${unit.id}', this.value)" class="unit-name-input font-extrabold text-slate-800 text-sm sm:text-base">
+                            <span class="text-xs font-semibold px-2 py-0.5 bg-indigo-100 text-indigo-700 rounded-full">총 ${unit.count}문항</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-xs">
+                            <button onclick="app.moveUnit('${unit.id}', 'up')" ${index === 0 ? 'disabled class="opacity-30 cursor-not-allowed p-1.5"' : 'class="p-1.5 hover:bg-slate-200 rounded-lg text-slate-600"'}>▲</button>
+                            <button onclick="app.moveUnit('${unit.id}', 'down')" ${index === totalUnits - 1 ? 'disabled class="opacity-30 cursor-not-allowed p-1.5"' : 'class="p-1.5 hover:bg-slate-200 rounded-lg text-slate-600"'}>▼</button>
+                            <button onclick="app.deleteUnit('${unit.id}')" class="p-1.5 hover:bg-rose-100 text-rose-600 rounded-lg font-bold ml-1">삭제</button>
+                        </div>
+                    </div>
+                    <div class="p-3 sm:p-4 overflow-x-auto custom-scrollbar">
+                        <table class="w-full text-center border-collapse text-xs">
+                            <thead>
+                                <tr class="text-slate-500 border-b border-slate-200 pb-2">
+                                    <th class="p-2.5 w-14 font-bold text-slate-400">문항</th>
+                `;
+
+                for (let q = 1; q <= unit.count; q++) {
+                    html += `<th class="p-2.5 min-w-[42px] font-bold text-slate-600">${q}</th>`;
+                }
+
+                html += `
+                                    <th class="p-2.5 min-w-[100px] font-bold text-slate-700 border-l border-slate-200">회독 정답률</th>
+                                    <th class="p-2.5 min-w-[76px] font-bold text-slate-500 border-l border-slate-200">빠른 작업</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+
+                for (let r = 1; r <= this.rounds; r++) {
+                    html += `<tr class="border-b border-slate-100 hover:bg-slate-50/50">`;
+                    html += `<td class="p-2.5 font-bold text-slate-600 bg-slate-50/40 border-r border-slate-100 whitespace-nowrap">${r}회독</td>`;
+
+                    let correctCount = 0;
+                    let attemptedCount = 0;
+
+                    for (let q = 1; q <= unit.count; q++) {
+                        const val = this.records[unit.id]?.[r]?.[q] || '-';
+                        let styleClass = 'bg-white text-slate-300 border-slate-200';
+                        if (val === 'O') {
+                            styleClass = 'bg-blue-50 text-blue-600 border-blue-300 font-extrabold';
+                            correctCount++;
+                            attemptedCount++;
+                        } else if (val === 'X') {
+                            styleClass = 'bg-rose-50 text-rose-600 border-rose-300 font-extrabold';
+                            attemptedCount++;
+                        }
+
+                        html += `
+                            <td class="p-1">
+                                <button id="cell-${unit.id}-${r}-${q}" onclick="app.toggleOX('${unit.id}', ${r}, ${q})" class="w-full h-11 rounded-lg border cell-hover transition text-sm font-bold ${styleClass}">
+                                    ${val}
+                                </button>
+                            </td>
+                        `;
+                    }
+
+                    let ratePercent = 0;
+                    if (attemptedCount > 0) {
+                        ratePercent = Math.round((correctCount / unit.count) * 100);
+                    }
+
+                    html += `
+                        <td id="rate-cell-${unit.id}-${r}" class="p-2.5 border-l border-slate-200 text-center">
+                            <div class="flex items-center justify-center gap-2">
+                                <div class="w-12 bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                                    <div class="bg-indigo-600 h-full" style="width: ${ratePercent}%"></div>
+                                </div>
+                                <span class="text-xs font-bold text-slate-600">${ratePercent}%</span>
+                            </div>
+                        </td>
+                        <td class="p-2.5 border-l border-slate-200 text-center space-y-1">
+                            <button onclick="app.setAllOX('${unit.id}', ${r}, 'O')" class="block w-full text-[10px] bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold py-1 px-1 rounded border border-blue-200">전체O</button>
+                            <button onclick="app.setAllOX('${unit.id}', ${r}, '-')" class="block w-full text-[10px] bg-slate-100 text-slate-500 hover:bg-slate-200 font-semibold py-1 px-1 rounded border border-slate-200">초기화</button>
+                        </td>
+                    `;
+
+                    html += `</tr>`;
+                }
+
+                html += `
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+
+                cardElement.innerHTML = html;
+            }
+
+            renderUnitWrongTable(unit) {
+                const wrongContainer = document.getElementById(`unit-wrong-table-${unit.id}`);
+                if (!wrongContainer) return;
+
+                let html = `
+                    <div class="bg-slate-50/80 px-4 py-3 border-b border-slate-200/80 flex flex-wrap justify-between items-center gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="font-extrabold text-indigo-950 text-sm sm:text-base">회독별 오답 번호 (클릭 시 복사)</span>
+                            <span class="text-xs text-slate-500">형식: 유닛번호:오답번호</span>
+                        </div>
+                    </div>
+                    <div class="p-3 sm:p-4 overflow-x-auto custom-scrollbar">
+                        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-slate-100/80 text-slate-600 border-b border-slate-200 text-xs">
+                                    <th class="p-2.5 w-24 text-center font-bold border-r border-slate-200">회독</th>
+                                    <th class="p-2.5 font-bold text-indigo-950">오답 번호 (클릭 시 클립보드 복사)</th>
+                                    <th class="p-2.5 w-24 text-center font-bold border-l border-slate-200">오답 수</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                `;
+
+                for (let r = 1; r <= this.rounds; r++) {
+                    const wrongList = [];
+                    for (let q = 1; q <= unit.count; q++) {
+                        if (this.records[unit.id]?.[r]?.[q] === 'X') {
+                            wrongList.push(q);
+                        }
+                    }
+
+                    const hasWrong = wrongList.length > 0;
+                    const copyTextVal = hasWrong ? this.formatWrongCopyText(unit.name, wrongList) : '';
+                    const displayText = hasWrong ? `${r}회독 ${wrongList.join(', ')}` : `${r}회독 오답 없음`;
+
+                    html += `
+                        <tr class="border-b border-slate-100 hover:bg-slate-50/60">
+                            <td class="p-2.5 text-center font-bold text-slate-600 bg-slate-50/40 border-r border-slate-100">${r}회독</td>
+                            <td class="p-2.5">
+                                <span onclick="app.copyToClipboard('${copyTextVal}')" title="클릭하여 유닛명과 오답 번호 복사" class="${hasWrong ? 'text-rose-600 font-bold hover:bg-rose-100 cursor-pointer px-2 py-1 rounded-lg transition inline-block leading-relaxed' : 'text-slate-400 font-normal px-2 py-1 inline-block'}">
+                                    ${displayText}
+                                </span>
+                            </td>
+                            <td class="p-2.5 text-center border-l border-slate-100">
+                                <span class="text-xs font-bold px-2 py-0.5 rounded-full ${hasWrong ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-400'}">
+                                    ${wrongList.length}개
+                                </span>
+                            </td>
+                        </tr>
+                    `;
+                }
+
+                html += `
+                            </tbody>
+                        </table>
+                    </div>
+                `;
+
+                wrongContainer.innerHTML = html;
+            }
+
+            refreshRateCell(unit, round) {
+                const rateCell = document.getElementById(`rate-cell-${unit.id}-${round}`);
+                if (!rateCell) return;
+
+                let correctCount = 0;
+                let attemptedCount = 0;
+                for (let q = 1; q <= unit.count; q++) {
+                    const val = this.records[unit.id]?.[round]?.[q] || '-';
+                    if (val === 'O') {
+                        correctCount++;
+                        attemptedCount++;
+                    } else if (val === 'X') {
+                        attemptedCount++;
+                    }
+                }
+                const ratePercent = attemptedCount > 0 ? Math.round((correctCount / unit.count) * 100) : 0;
+
+                rateCell.innerHTML = `
+                    <div class="flex items-center justify-center gap-2">
+                        <div class="w-12 bg-slate-200 h-1.5 rounded-full overflow-hidden">
+                            <div class="bg-indigo-600 h-full" style="width: ${ratePercent}%"></div>
+                        </div>
+                        <span class="text-xs font-bold text-slate-600">${ratePercent}%</span>
+                    </div>
+                `;
+            }
+
+            renderSplitView(container) {
+                let html = `
+                    <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-5 space-y-6">
+                        <div class="border-b border-slate-100 pb-4 flex justify-between items-center">
+                            <div>
+                                <h2 class="text-lg font-extrabold text-indigo-950">📌 회독별 오답문제 모음</h2>
+                                <p class="text-xs text-slate-500 mt-0.5">각 회독별로 틀린(X) 문항 번호를 복사하여 추출기에 바로 활용하세요.</p>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                `;
+
+                for (let r = 1; r <= this.rounds; r++) {
+                    let roundWrongCount = 0;
+                    let unitCardsHtml = '';
+
+                    ['micro', 'macro', 'intl'].forEach(catKey => {
+                        const cat = this.categories[catKey];
+                        if (!cat || !cat.units) return;
+
+                        cat.units.forEach(unit => {
+                            const unitRecs = this.records[unit.id]?.[r] || {};
+                            const wrongItems = [];
+
+                            for (let q = 1; q <= unit.count; q++) {
+                                if (unitRecs[q] === 'X') {
+                                    wrongItems.push(q);
+                                }
+                            }
+
+                            if (wrongItems.length > 0) {
+                                roundWrongCount += wrongItems.length;
+                                const unitCopyText = this.formatWrongCopyText(unit.name, wrongItems);
+
+                                unitCardsHtml += `
+                                    <div class="bg-white p-2.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
+                                        <div class="font-bold text-slate-700 mb-1 flex justify-between items-center gap-2">
+                                            <span class="truncate">${unit.name}</span>
+                                            <div class="flex items-center gap-1 shrink-0">
+                                                <span class="text-[10px] bg-rose-100 text-rose-700 font-extrabold px-1.5 py-0.5 rounded-full">${wrongItems.length}개</span>
+                                                <button onclick="app.copyToClipboard('${unitCopyText}')" class="text-[10px] bg-slate-100 hover:bg-indigo-50 text-indigo-600 font-bold px-1.5 py-0.5 rounded border border-indigo-200 transition">📋 복사</button>
+                                            </div>
+                                        </div>
+                                        <div class="flex flex-wrap gap-1">
+                                `;
+
+                                wrongItems.forEach(qNum => {
+                                    unitCardsHtml += `<span class="px-2 py-0.5 bg-rose-50 text-rose-600 border border-rose-200 rounded-md font-bold">${qNum}번</span>`;
+                                });
+
+                                unitCardsHtml += `
+                                        </div>
+                                    </div>
+                                `;
+                            }
+                        });
+                    });
+
+                    html += `
+                        <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 space-y-3">
+                            <div class="flex justify-between items-center border-b border-slate-200 pb-2">
+                                <h3 class="font-extrabold text-indigo-900 text-sm">${r}회독 오답 목록</h3>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full font-bold">${roundWrongCount}개</span>
+                                    <button onclick="app.copyRoundAll('${r}')" class="text-[10px] bg-indigo-600 hover:bg-indigo-500 text-white px-2 py-0.5 rounded-lg font-bold shadow-2xs">전체 복사</button>
+                                </div>
+                            </div>
+                            <div class="space-y-2 max-h-[400px] overflow-y-auto custom-scrollbar pr-1">
+                                ${unitCardsHtml}
+                            </div>
+                        </div>
+                    `;
+                }
+
+                html += `
+                        </div>
+                    </div>
+                `;
+
+                container.innerHTML = html;
+            }
+
+            copyRoundAll(round) {
+                let allItems = [];
+                ['micro', 'macro', 'intl'].forEach(catKey => {
+                    const cat = this.categories[catKey];
+                    if (!cat || !cat.units) return;
+
+                    cat.units.forEach(unit => {
+                        const unitRecs = this.records[unit.id]?.[round] || {};
+                        const wrongItems = [];
+                        for (let q = 1; q <= unit.count; q++) {
+                            if (unitRecs[q] === 'X') {
+                                wrongItems.push(q);
+                            }
+                        }
+                        if (wrongItems.length > 0) {
+                            allItems.push(this.formatWrongCopyText(unit.name, wrongItems));
+                        }
+                    });
+                });
+
+                if (allItems.length === 0) {
+                    alert(`${round}회독에 오답 항목이 없습니다.`);
+                    return;
+                }
+
+                this.copyToClipboard(allItems.join('\n'));
+            }
+
+            findUnitById(unitId) {
+                let found = null;
+                Object.keys(this.categories).forEach(k => {
+                    const u = this.categories[k].units.find(item => item.id === unitId);
+                    if (u) found = u;
+                });
+                return found;
+            }
+
+            toggleOX(unitId, round, qNum) {
+                if (!this.records[unitId]) this.records[unitId] = {};
+                if (!this.records[unitId][round]) this.records[unitId][round] = {};
+
+                const curr = this.records[unitId][round][qNum] || '-';
+                let next = '-';
+                if (curr === '-') next = 'O';
+                else if (curr === 'O') next = 'X';
+                else if (curr === 'X') next = '-';
+
+                this.records[unitId][round][qNum] = next;
+                this.saveData();
+
+                const btn = document.getElementById(`cell-${unitId}-${round}-${qNum}`);
+                if (btn) {
+                    btn.className = `w-full h-11 rounded-lg border cell-hover transition text-sm font-bold ${
+                        next === 'O' ? 'bg-blue-50 text-blue-600 border-blue-300 font-extrabold' :
+                        next === 'X' ? 'bg-rose-50 text-rose-600 border-rose-300 font-extrabold' :
+                        'bg-white text-slate-300 border-slate-200'
+                    }`;
+                    btn.textContent = next;
+                }
+
+                const unit = this.findUnitById(unitId);
+                if (unit) {
+                    this.refreshRateCell(unit, round);
+                    this.renderUnitWrongTable(unit);
+                }
+            }
+
+            setAllOX(unitId, round, targetVal) {
+                if (!this.records[unitId]) this.records[unitId] = {};
+                if (!this.records[unitId][round]) this.records[unitId][round] = {};
+
+                const unit = this.findUnitById(unitId);
+                if (!unit) return;
+
+                for (let q = 1; q <= unit.count; q++) {
+                    this.records[unitId][round][q] = targetVal;
+                }
+
+                this.saveData();
+                this.render();
+            }
+
+            updateUnitName(unitId, newName) {
+                Object.keys(this.categories).forEach(catKey => {
+                    const unit = this.categories[catKey].units.find(u => u.id === unitId);
+                    if (unit) {
+                        unit.name = newName;
+                    }
+                });
+                this.saveData();
+                const unit = this.findUnitById(unitId);
+                if (unit) this.renderUnitWrongTable(unit);
+            }
+
+            openAddUnitModal() {
+                document.getElementById('modalCategorySelect').value = this.currentCategory || 'micro';
+                document.getElementById('modalUnitNameInput').value = '';
+                document.getElementById('addUnitModal').classList.remove('hidden');
+            }
+
+            closeAddUnitModal() {
+                document.getElementById('addUnitModal').classList.add('hidden');
+            }
+
+            saveNewUnit() {
+                const catKey = document.getElementById('modalCategorySelect').value;
+                const name = document.getElementById('modalUnitNameInput').value.trim();
+                const count = parseInt(document.getElementById('modalUnitCountInput').value, 10);
+
+                if (!name) {
+                    alert('유닛 이름을 입력해주세요.');
+                    return;
+                }
+                if (isNaN(count) || count < 1) {
+                    alert('문항 수를 올바르게 입력해주세요.');
+                    return;
+                }
+
+                const newId = 'u_' + Date.now();
+                this.categories[catKey].units.push({
+                    id: newId,
+                    name: name,
+                    count: count
+                });
+
+                this.saveData();
+                this.closeAddUnitModal();
+                this.selectCategory(catKey);
+            }
+
+            deleteUnit(unitId) {
+                if (!confirm('이 유닛과 입력된 모든 회독 기록을 삭제하시겠습니까?')) return;
+
+                Object.keys(this.categories).forEach(catKey => {
+                    this.categories[catKey].units = this.categories[catKey].units.filter(u => u.id !== unitId);
+                });
+
+                delete this.records[unitId];
+                delete this.progressState[unitId];
+                this.saveData();
+                this.viewMode = 'units';
+                this.render();
+            }
+
+            moveUnit(unitId, direction) {
+                Object.keys(this.categories).forEach(catKey => {
+                    const units = this.categories[catKey].units;
+                    const idx = units.findIndex(u => u.id === unitId);
+                    if (idx !== -1) {
+                        if (direction === 'up' && idx > 0) {
+                            [units[idx], units[idx - 1]] = [units[idx - 1], units[idx]];
+                        } else if (direction === 'down' && idx < units.length - 1) {
+                            [units[idx], units[idx + 1]] = [units[idx + 1], units[idx]];
+                        }
+                    }
+                });
+                this.saveData();
+                this.render();
+            }
+
+            updateTabButtons() {
+                const homeBtn = document.getElementById('tab-home');
+                if (homeBtn) {
+                    const isHomeActive = this.viewMode === 'home' || this.viewMode === 'units' || this.viewMode === 'ox';
+                    homeBtn.className = isHomeActive
+                        ? 'flex-1 py-2.5 px-4 rounded-xl font-bold text-center transition-all flex items-center justify-center gap-2 text-xs sm:text-sm bg-indigo-600 text-white shadow-md'
+                        : 'flex-1 py-2.5 px-4 rounded-xl font-bold text-center transition-all flex items-center justify-center gap-2 text-xs sm:text-sm text-slate-600 hover:bg-slate-100';
+                }
+
+                const splitBtn = document.getElementById('tab-split');
+                if (splitBtn) {
+                    splitBtn.className = this.viewMode === 'split'
+                        ? 'flex-1 py-2.5 px-4 rounded-xl font-bold text-center transition-all flex items-center justify-center gap-2 text-xs sm:text-sm border-2 border-indigo-600 bg-indigo-600 text-white shadow-md'
+                        : 'flex-1 py-2.5 px-4 rounded-xl font-bold text-center transition-all flex items-center justify-center gap-2 text-xs sm:text-sm border border-indigo-200 bg-indigo-50/50 text-indigo-700 hover:bg-indigo-100/50';
+                }
+            }
+
+            exportJSON() {
+                const data = {
+                    categories: this.categories,
+                    records: this.records,
+                    progressState: this.progressState,
+                    rounds: this.rounds,
+                    exportDate: new Date().toISOString()
+                };
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `경제학_회독_백업_${new Date().toISOString().slice(0,10)}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+            }
+
+            importJSON(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const parsed = JSON.parse(e.target.result);
+                        if (parsed.categories) {
+                            this.categories = this.migrateCategories(parsed.categories);
+                        }
+                        if (parsed.records) {
+                            this.records = parsed.records;
+                        }
+                        if (parsed.progressState) {
+                            this.progressState = parsed.progressState;
+                        }
+                        if (parsed.rounds && parseInt(parsed.rounds, 10) >= 1) {
+                            this.rounds = parseInt(parsed.rounds, 10);
+                        }
+                        this.saveData();
+                        this.render();
+                        alert('데이터를 성공적으로 불러왔습니다.');
+                    } catch(err) {
+                        alert('올바르지 않은 백업 파일 형식입니다.');
+                    }
+                };
+                reader.readAsText(file);
+                event.target.value = '';
+            }
+
+            confirmReset() {
+                if (confirm('모든 데이터가 기본값으로 초기화됩니다. 계속하시겠습니까?')) {
+                    localStorage.removeItem(this.storageKeyCategories);
+                    localStorage.removeItem(this.storageKeyRecords);
+                    localStorage.removeItem(this.storageKeyProgress);
+                    localStorage.removeItem(this.storageKeyRounds);
+                    this.rounds = 3;
+                    this.initData();
+                    this.render();
+                }
+            }
+        }
+
+        let app;
+        window.addEventListener('DOMContentLoaded', () => {
+            try {
+                app = new OXReviewApp();
+            } catch (err) {
+                const container = document.getElementById('categoryContainer');
+                if (container) {
+                    container.innerHTML = `<div class="bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl p-4 text-xs sm:text-sm font-semibold">렌더링 오류: ${err && err.message ? err.message : err}</div>`;
+                }
+            }
+        });
+    </script>
+</body>
+</html>
